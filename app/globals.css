@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme inline {
+  --color-background: var(--cream);
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: 'Courier New', monospace;
+}
+
 :root { color-scheme: light; --ink: #26352d; --muted: #738078; --cream: #f6f3ed; --paper: #fffdfa; --line: #e6e5dd; --green: #335c4a; --green-soft: #dce8df; --radius: 16px; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -92,5 +99,12 @@ button { cursor: pointer; }
 .school-picker .subject-card { display: flex; justify-content: space-between; align-items: center; text-align: left; text-decoration: none; color: var(--ink); }
 .school-picker small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
 .gate-error { margin: 8px 0 0; color: #b3462f; font-size: 13px; }
+.auth-card label { display: grid; gap: 7px; }
+.auth-card .primary-action { margin-top: 8px; }
+.auth-link-button { margin-top: 24px; }
+.auth-switch { margin-top: 18px !important; font-size: 12px !important; }
+.auth-switch a { color: var(--green); font-weight: 700; }
+.auth-switch-button { margin-left: 7px; padding: 0; border: 0; background: transparent; color: var(--green); font: inherit; font-weight: 700; text-decoration: underline; }
+.auth-switch-button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .gate-back { display: inline-block; margin-top: 16px; color: #89948d; font-size: 12px; }
 .name-card a.primary-action { text-decoration: none; }
