@@ -22,6 +22,15 @@ function safeNext(value: string | null) {
   return value?.startsWith('/') && !value.startsWith('//') ? value : '/'
 }
 
+function emailConfirmationRedirect() {
+  const developmentRedirect =
+    process.env.NODE_ENV === 'development'
+      ? process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL
+      : undefined
+
+  return developmentRedirect ?? new URL('/auth/callback', window.location.origin).toString()
+}
+
 export function AuthForm({ mode }: { mode: AuthMode }) {
   const router = useRouter()
   const [displayName, setDisplayName] = useState('')
@@ -44,7 +53,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`,
+            emailRedirectTo: emailConfirmationRedirect(),
             data: { display_name: displayName.trim() },
           },
         })
