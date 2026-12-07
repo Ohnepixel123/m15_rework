@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Časopis — tvoj školski planer',
-  description: 'Prijavi se, izaberi školu i organizuj zajedničke lekcije, predmete i kontrolne.',
+  description: 'Organizuj lekcije, predmete i kontrolne na jednom mestu.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -36,8 +36,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="sr" className="bg-background">
-      <body className="antialiased font-sans">
+    <html lang="sr">
+      <body className="antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

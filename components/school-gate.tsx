@@ -5,9 +5,10 @@ import Link from 'next/link'
 import { getSupabase } from '@/lib/supabase/client'
 import { Casopis } from '@/components/casopis'
 
-type Godina = { id: string; godina: number; predmeti: string[] }
+type Godina = { godina: number; predmeti: string[] }
 type Pristup = { skola: string; smer: string; generacija: number; godine: Godina[] }
 
+const codeKey = (slug: string) => `casopis-sifra-${slug}`
 const yearKey = (slug: string) => `casopis-godina-${slug}`
 
 async function verify(slug: string, sifra: string) {
@@ -18,37 +19,36 @@ async function verify(slug: string, sifra: string) {
 
 export function SchoolGate({ slug }: { slug: string }) {
   const [schoolName, setSchoolName] = useState<string | null>(null)
-  const [status, setStatus] = useState<'loading' | 'missing' | 'locked' | 'open' | 'unconfigured'>('loading')
+  const [status, setStatus] = useState<'loading' | 'missing' | 'locked' | 'open'>('loading')
   const [access, setAccess] = useState<Pristup | null>(null)
   const [godina, setGodina] = useState(1)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
 
-  function open(data: Pristup) {
+  function open(data: Pristup, sifra: string) {
+    window.localStorage.setItem(codeKey(slug), sifra)
     const savedYear = Number(window.localStorage.getItem(yearKey(slug)))
     const years = data.godine.map((item) => item.godina)
     setGodina(years.includes(savedYear) ? savedYear : years[0] ?? 1)
     setAccess(data)
-    setStatus(data.godine.length ? 'open' : 'unconfigured')
+    setStatus('open')
   }
 
   useEffect(() => {
     let cancelled = false
     async function init() {
-      const supabase = getSupabase()
-      const [{ data: school, error: schoolError }, { data: savedAccess, error: accessError }] = await Promise.all([
-        supabase.rpc('get_skola', { p_slug: slug }),
-        supabase.rpc('get_my_school_access', { p_slug: slug }),
-      ])
+      const { data } = await getSupabase().rpc('get_skola', { p_slug: slug })
       if (cancelled) return
-      if (schoolError || accessError) throw new Error('Podaci nisu učitani.')
-      if (!school) { setStatus('missing'); return }
-      setSchoolName((school as { naziv: string }).naziv)
-      if (savedAccess) open(savedAccess as Pristup)
-      else setStatus('locked')
+      if (!data) { setStatus('missing'); return }
+      setSchoolName((data as { naziv: string }).naziv)
+      const saved = window.localStorage.getItem(codeKey(slug))
+      const result = saved ? await verify(slug, saved).catch(() => null) : null
+      if (cancelled) return
+      if (result && saved) open(result, saved)
+      else { if (saved) window.localStorage.removeItem(codeKey(slug)); setStatus('locked') }
     }
-    void init().catch(() => { if (!cancelled) { setError('Podaci nisu učitani. Osveži stranicu i pokušaj ponovo.'); setStatus('locked') } })
+    void init().catch(() => { if (!cancelled) setStatus('locked') })
     return () => { cancelled = true }
   }, [slug])
 
@@ -60,8 +60,8 @@ export function SchoolGate({ slug }: { slug: string }) {
     setError('')
     try {
       const result = await verify(slug, sifra)
-      if (result) open(result)
-      else setError('Šifra nije ispravna ili je broj pokušaja premašen. Proveri je i pokušaj ponovo kasnije.')
+      if (result) open(result, sifra)
+      else setError('Pogrešna šifra. Proveri i pokušaj ponovo.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Provera šifre nije uspela.')
     } finally {
@@ -74,37 +74,21 @@ export function SchoolGate({ slug }: { slug: string }) {
     setGodina(next)
   }
 
-  async function exit() {
-    const { error: leaveError } = await getSupabase().rpc('leave_school_program', { p_slug: slug })
-    if (leaveError) { setError('Nije moguće promeniti pristup. Pokušaj ponovo.'); return }
+  function exit() {
+    window.localStorage.removeItem(codeKey(slug))
     window.localStorage.removeItem(yearKey(slug))
     setAccess(null)
     setCode('')
-    setError('')
     setStatus('locked')
   }
 
-  if ((status === 'open' || status === 'unconfigured') && access) {
-    if (status === 'unconfigured') {
-      return (
-        <main className="name-gate">
-          <section className="name-card">
-            <div className="brand-mark" aria-hidden="true">Č</div>
-            <p className="eyebrow">{access.skola}</p>
-            <h1>Smer još nije podešen</h1>
-            <p>Školski podaci za ovaj smer još nisu uneti. Pristup će biti dostupan kada program i predmeti budu podešeni.</p>
-            <button className="primary-action full" type="button" onClick={() => void exit()}>Promeni šifru</button>
-          </section>
-        </main>
-      )
-    }
-    const selectedYear = access.godine.find((item) => item.godina === godina)
-    const subjects = selectedYear?.predmeti ?? []
+  if (status === 'open' && access) {
+    const subjects = access.godine.find((item) => item.godina === godina)?.predmeti ?? []
     return (
       <Casopis
         subjects={subjects}
         showRedari={slug === 'masinska'}
-        context={{ skola: access.skola, smer: access.smer, generacija: access.generacija, godina, godine: access.godine.map((item) => item.godina), programYearId: selectedYear?.id ?? '' }}
+        context={{ skola: access.skola, smer: access.smer, generacija: access.generacija, godina, godine: access.godine.map((item) => item.godina) }}
         onYearChange={changeYear}
         onExit={exit}
       />
@@ -127,7 +111,7 @@ export function SchoolGate({ slug }: { slug: string }) {
           <>
             <p className="eyebrow">{schoolName}</p>
             <h1>Unesi šifru smera</h1>
-            <p>Šifru dobijaš od razrednog. Pristup smera čuva se uz tvoj nalog, bez pamćenja šifre u pregledaču.</p>
+            <p>Šifru dobijaš od razrednog. Posle unosa ostaje zapamćena na ovom uređaju.</p>
             <form onSubmit={submit}>
               <label htmlFor="school-code">Šifra</label>
               <input
