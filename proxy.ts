@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/proxy'
+import { safeNext } from '@/lib/safe-redirect'
 
 export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request)
@@ -10,7 +11,7 @@ export async function proxy(request: NextRequest) {
       const destination = safeNext(request.nextUrl.searchParams.get('next'))
       return redirectWithCookies(new URL(destination, request.url), response)
     }
-    return response
+    return preventPrivateCaching(response)
   }
 
   if (!user) {
@@ -19,17 +20,18 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(loginUrl, response)
   }
 
-  return response
+  return preventPrivateCaching(response)
 }
 
-function safeNext(value: string | null) {
-  return value?.startsWith('/') && !value.startsWith('//') ? value : '/'
+function preventPrivateCaching(response: NextResponse) {
+  response.headers.set('Cache-Control', 'private, no-store, max-age=0')
+  return response
 }
 
 function redirectWithCookies(url: URL, response: NextResponse) {
   const redirect = NextResponse.redirect(url)
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
-  return redirect
+  return preventPrivateCaching(redirect)
 }
 
 export const config = {

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { getSupabase } from '@/lib/supabase/client'
+import { safeNext } from '@/lib/safe-redirect'
 
 type AuthMode = 'login' | 'sign-up'
 
@@ -16,10 +17,6 @@ function authMessage(error: { code?: string; message?: string; status?: number }
   }
   if (error.code === 'email_address_invalid') return 'Unesi važeću email adresu.'
   return mode === 'login' ? 'Prijava trenutno nije uspela. Pokušaj ponovo.' : 'Nalog trenutno nije moguće napraviti. Pokušaj ponovo.'
-}
-
-function safeNext(value: string | null) {
-  return value?.startsWith('/') && !value.startsWith('//') ? value : '/'
 }
 
 function emailConfirmationRedirect() {
