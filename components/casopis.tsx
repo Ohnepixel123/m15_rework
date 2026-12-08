@@ -13,14 +13,21 @@ type CasopisProps = { subjects: string[]; context: SchoolContext; showRedari?: b
 const allowedAbbreviations = ['Mat.', 'Fiz.', 'Srp.', 'Eng.', 'Maš. mat.', 'Osn. el.', 'Inf.', 'Ist.', 'Lik.', 'Prak.', 'Teh. crt.', 'Emp.']
 const transliterate = (value: string) => value.toLowerCase().replace(/[АаБбВвГгДдЂђЕеЖжЗзИиЈјКкЛлЉљМмНнЊњОоПпРрСсТтЋћУуФфХхЦцЧчЏџШш]/g, (letter) => ({ А: 'a', а: 'a', Б: 'b', б: 'b', В: 'v', в: 'v', Г: 'g', г: 'g', Д: 'd', д: 'd', Ђ: 'đ', ђ: 'đ', Е: 'e', е: 'e', Ж: 'ž', ж: 'ž', З: 'z', з: 'z', И: 'i', и: 'i', Ј: 'j', ј: 'j', К: 'k', к: 'k', Л: 'l', л: 'l', Љ: 'lj', љ: 'lj', М: 'm', м: 'm', Н: 'n', н: 'n', Њ: 'nj', њ: 'nj', О: 'o', о: 'o', П: 'p', п: 'p', Р: 'r', р: 'r', С: 's', с: 's', Т: 't', т: 't', Ћ: 'ć', ћ: 'ć', У: 'u', у: 'u', Ф: 'f', ф: 'f', Х: 'h', х: 'h', Ц: 'c', ц: 'c', Ч: 'č', ч: 'č', Џ: 'dž', џ: 'dž', Ш: 'š', ш: 'š' } as Record<string, string>)[letter] || letter).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
+function hasRandomLetters(value: string) {
+  const normalized = transliterate(value)
+  return /[bcdfghjklmnpqrstvwxyz]{6,}/i.test(normalized) || /(?:asdf|qwer|zxcv|йцук|фыва|јкљч|абвг)/iu.test(normalized)
+}
+
 function validTitle(value: string) {
   const title = value.trim()
   const letters = title.match(/[\p{L}]/gu) || []
   const words = title.split(/\s+/).filter(Boolean)
-  const normalized = transliterate(title)
   const repeatedNoise = /(.)\1{3,}/u.test(title)
-  const keyboardNoise = /(?:asdf|qwer|zxcv|йцук|фыва|јкљч|абвг)/iu.test(normalized)
-  return letters.length >= 2 && words.length <= 12 && !repeatedNoise && !keyboardNoise
+  return letters.length >= 2 && words.length <= 12 && !repeatedNoise && !hasRandomLetters(title)
+}
+
+function validDescription(value: string) {
+  return !value.trim() || !hasRandomLetters(value)
 }
 
 const redariPoNedeljama = [
@@ -190,7 +197,8 @@ export function Casopis({ subjects, context, showRedari = false, onYearChange, o
 
   async function saveLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!validTitle(title)) { setMessage('Greška: unesi naslov sa najmanje dva slova i najviše 12 reči.'); return }
+    if (!validTitle(title)) { setMessage('Naslov ne može da sadrži nasumična slova i mora imati najmanje dva slova i najviše 12 reči.'); return }
+    if (!validDescription(content)) { setMessage('Opis deluje kao nasumična slova. Unesi smislen opis.'); return }
     setSaving(true)
     setMessage('')
     try {
@@ -217,7 +225,7 @@ export function Casopis({ subjects, context, showRedari = false, onYearChange, o
 
   async function saveTest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!validTitle(title)) { setMessage('Greška: unesi naslov sa najmanje dva slova i najviše 12 reči.'); return }
+    if (!validTitle(title)) { setMessage('Naslov ne može da sadrži nasumična slova i mora imati najmanje dva slova i najviše 12 reči.'); return }
     setSaving(true)
     if (!userId) { setSaving(false); setMessage('Prijavi se ponovo da bi sačuvao/la kontrolni.'); return }
     const { error } = await getSupabase().from('tests').insert({ program_year_id: context.programYearId, subject: selected || subjects[0], title: title.trim(), test_date: date })
@@ -229,7 +237,8 @@ export function Casopis({ subjects, context, showRedari = false, onYearChange, o
 
   async function saveHomework(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!validTitle(title)) { setMessage('Greška: unesi naslov sa najmanje dva slova i najviše 12 reči.'); return }
+    if (!validTitle(title)) { setMessage('Naslov ne može da sadrži nasumična slova i mora imati najmanje dva slova i najviše 12 reči.'); return }
+    if (!validDescription(homeworkContent)) { setMessage('Opis deluje kao nasumična slova. Unesi smislen opis.'); return }
     setSaving(true)
     if (!userId) { setSaving(false); setMessage('Prijavi se ponovo da bi sačuvao/la domaći.'); return }
     const { error } = await getSupabase().from('homework').insert({ program_year_id: context.programYearId, subject: selected || subjects[0], title: title.trim(), content: homeworkContent.trim(), due_date: dueDate || null })
