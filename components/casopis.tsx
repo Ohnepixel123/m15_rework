@@ -15,7 +15,14 @@ const transliterate = (value: string) => value.toLowerCase().replace(/[АаБб�
 
 function hasRandomLetters(value: string) {
   const normalized = transliterate(value)
-  return /[bcdfghjklmnpqrstvwxyz]{6,}/i.test(normalized) || /(?:asdf|qwer|zxcv|йцук|фыва|јкљч|абвг)/iu.test(normalized)
+  const words = normalized.match(/[a-z]+/g) || []
+  const keyboardNoise = /(?:asdf|qwer|zxcv|poiuy|lkjh|mnbv|йцук|фыва|ячсм|јкљч|абвг)/iu
+  const repeatedNoise = /(.)\1{3,}/u.test(normalized)
+  const suspiciousWord = words.some((word) => {
+    const vowels = word.match(/[aeiouy]/g) || []
+    return /[bcdfghjklmnpqrstvwxyz]{5,}/i.test(word) || (word.length >= 5 && vowels.length === 0) || (word.length >= 8 && vowels.length < 2)
+  })
+  return repeatedNoise || keyboardNoise.test(value) || keyboardNoise.test(normalized) || suspiciousWord
 }
 
 function validTitle(value: string) {
